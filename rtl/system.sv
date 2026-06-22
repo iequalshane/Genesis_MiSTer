@@ -38,7 +38,6 @@ module system
 	input         RESET_N,
 	input         MCLK,
 
-	input   [1:0] LPF_MODE,
 	input         ENABLE_FM,
 	input         ENABLE_PSG,
 	output [15:0] DAC_LDATA,
@@ -90,7 +89,6 @@ module system
 	input         ROM_ACK,
 	
 	input         EN_HIFI_PCM,
-	input         LADDER,
 
 	//debug
 	input         PAUSE_EN,
@@ -1176,8 +1174,6 @@ wire        FM_SEL = ZBUS_A[14:13] == 2'b10;
 wire  [7:0] FM_DO;
 wire signed [15:0] FM_right;
 wire signed [15:0] FM_left;
-wire signed [15:0] FM_LPF_right;
-wire signed [15:0] FM_LPF_left;
 wire signed [15:0] PRE_LPF_L;
 wire signed [15:0] PRE_LPF_R;
 
@@ -1193,7 +1189,7 @@ jt12 fm
 	.din(ZBUS_DO),
 	.dout(FM_DO),
 	.en_hifi_pcm( EN_HIFI_PCM ),
-	.ladder(LADDER),
+	.ladder(1'b1),
 	.snd_left(FM_left),
 	.snd_right(FM_right)
 );
@@ -1201,33 +1197,14 @@ jt12 fm
 wire signed [15:0] fm_adjust_l = (FM_left  << 4) + (FM_left  << 2) + (FM_left  << 1) + (FM_left  >>> 2);
 wire signed [15:0] fm_adjust_r = (FM_right << 4) + (FM_right << 2) + (FM_right << 1) + (FM_right >>> 2);
 
-genesis_fm_lpf fm_lpf_l
-(
-	.clk(MCLK),
-	.reset(reset),
-	.in(fm_adjust_l),
-	.out(FM_LPF_left)
-);
-
-genesis_fm_lpf fm_lpf_r
-(
-	.clk(MCLK),
-	.reset(reset),
-	.in(fm_adjust_r),
-	.out(FM_LPF_right)
-);
-
-wire signed [15:0] fm_select_l = ((LPF_MODE == 2'b01) ? FM_LPF_left : fm_adjust_l);
-wire signed [15:0] fm_select_r = ((LPF_MODE == 2'b01) ? FM_LPF_right : fm_adjust_r);
-
 wire signed [10:0] psg_adjust = PSG_SND - (PSG_SND >>> 5);
 
 jt12_genmix genmix
 (
 	.rst(reset),
 	.clk(MCLK),
-	.fm_left(fm_select_l),
-	.fm_right(fm_select_r),
+	.fm_left(fm_adjust_l),
+	.fm_right(fm_adjust_r),
 	.psg_snd(psg_adjust),
 	.fm_en(ENABLE_FM),
 	.psg_en(ENABLE_PSG),
@@ -1239,7 +1216,6 @@ genesis_lpf lpf_right
 (
 	.clk(MCLK),
 	.reset(reset),
-	.lpf_mode(LPF_MODE[1:0]),
 	.in(PRE_LPF_R),
 	.out(DAC_RDATA)
 );
@@ -1248,7 +1224,6 @@ genesis_lpf lpf_left
 (
 	.clk(MCLK),
 	.reset(reset),
-	.lpf_mode(LPF_MODE[1:0]),
 	.in(PRE_LPF_L),
 	.out(DAC_LDATA)
 );

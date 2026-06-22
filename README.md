@@ -31,9 +31,3 @@ There are 2 versions of region detection:
 
 2) Header. It may not always work as not all ROMs follow the rule, especially in European region.
 The header may include several regions - the correct one will be selected depending on priority option.
-
-
-## Additional features
-
-* Audio Filters for Model 1, Model 2, Minimal, No Filter.
-* Option to choose between YM2612 and YM3438 (changes Ladder Effect behavior).

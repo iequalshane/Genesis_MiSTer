@@ -278,9 +278,6 @@ localparam CONF_STR = {
 	"P1OU,320x224 Aspect,Original,Corrected;",
 	"P1OT,Border,No,Yes;",
 	"P1OA,CRAM Dots,Off,On;",
-	"P1-;",
-	"P1OEF,Audio Filter,Model 1,Model 2,Minimal,No Filter;",
-	"P1OB,FM Chip,YM2612,YM3438;",
 	"P1ON,HiFi PCM,No,Yes;",
 
 	"P2,Input;",
@@ -522,8 +519,6 @@ system system
 	.ENABLE_FM(~dbg_menu | ~status[32]),
 	.ENABLE_PSG(~dbg_menu | ~status[33]),
 	.EN_HIFI_PCM(status[23]), // Option "N"
-	.LADDER(~status[11]),
-	.LPF_MODE(status[15:14]),
 
 	.BRAM_A({sd_lba[6:0],sd_buff_addr}),
 	.BRAM_DI(sd_buff_dout),

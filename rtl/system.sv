@@ -95,8 +95,6 @@ module system
 	input         LADDER,
 	input         OBJ_LIMIT_HIGH,
 
-	output		  TRANSP_DETECT,
-	
 	//debug
 	input         PAUSE_EN,
 	input         BGA_EN,
@@ -421,8 +419,6 @@ vdp vdp
 	.CE_PIX(CE_PIX),
 	.HBL(HBL),
 	.VBL(VBL),
-
-	.TRANSP_DETECT(TRANSP_DETECT),
 	
 	.BGA_EN(BGA_EN),
 	.BGB_EN(BGB_EN),

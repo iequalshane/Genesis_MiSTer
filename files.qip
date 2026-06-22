@@ -11,7 +11,6 @@ set_global_assignment -name VERILOG_FILE rtl/audio_iir_filter.v
 set_global_assignment -name VERILOG_FILE rtl/genesis_lpf.v
 set_global_assignment -name VHDL_FILE rtl/vdp_common.vhd
 set_global_assignment -name VHDL_FILE rtl/vdp.vhd
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/cofi.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/gen_io.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/system.sv
 set_global_assignment -name SDC_FILE Genesis.sdc

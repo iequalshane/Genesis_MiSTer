@@ -277,7 +277,6 @@ localparam CONF_STR = {
 	"P1-;",
 	"P1OU,320x224 Aspect,Original,Corrected;",
 	"P1OT,Border,No,Yes;",
-	"P1oEF,Composite Blend,Off,On,Adaptive;",
 	"P1OA,CRAM Dots,Off,On;",
 	"P1-;",
 	"P1OEF,Audio Filter,Model 1,Model 2,Minimal,No Filter;",
@@ -548,16 +547,11 @@ system system
 	.ROM_REQ(rom_req),
 	.ROM_ACK(use_sdr ? sdrom_rdack : ddrom_rdack),
 
-	.TRANSP_DETECT(TRANSP_DETECT),
-
 	.PAUSE_EN(DBG_PAUSE_EN),
 	.BGA_EN(VDP_BGA_EN),
 	.BGB_EN(VDP_BGB_EN),
 	.SPR_EN(VDP_SPR_EN)
 );
-
-wire TRANSP_DETECT;
-wire cofi_enable = status[46] || (status[47] && TRANSP_DETECT);
 
 wire PAL = status[7];
 
@@ -615,32 +609,6 @@ assign VGA_SL = {~interlace,~interlace}&sl[1:0];
 reg old_ce_pix;
 always @(posedge CLK_VIDEO) old_ce_pix <= ce_pix;
 
-wire [7:0] red, green, blue;
-
-cofi coffee (
-	.clk(clk_sys),
-	.pix_ce(ce_pix),
-	.enable(cofi_enable),
-
-	.hblank(hblank),
-	.vblank(vblank),
-	.hs(hs),
-	.vs(vs),
-	.red(color_lut[r]),
-	.green(color_lut[g]),
-	.blue(color_lut[b]),
-
-	.hblank_out(hblank_c),
-	.vblank_out(vblank_c),
-	.hs_out(hs_c),
-	.vs_out(vs_c),
-	.red_out(red),
-	.green_out(green),
-	.blue_out(blue)
-);
-
-wire hs_c,vs_c,hblank_c,vblank_c;
-
 video_mixer #(.LINE_LENGTH(320), .HALF_DEPTH(0), .GAMMA(1)) video_mixer
 (
 	.*,
@@ -652,15 +620,15 @@ video_mixer #(.LINE_LENGTH(320), .HALF_DEPTH(0), .GAMMA(1)) video_mixer
 	.freeze_sync(),
 
 	.VGA_DE(vga_de),
-	.R(red),
-	.G(green),
-	.B(blue),
+	.R(color_lut[r]),
+	.G(color_lut[g]),
+	.B(color_lut[b]),
 
 	// Positive pulses.
-	.HSync(hs_c),
-	.VSync(vs_c),
-	.HBlank(hblank_c),
-	.VBlank(vblank_c)
+	.HSync(hs),
+	.VSync(vs),
+	.HBlank(hblank),
+	.VBlank(vblank)
 );
 
 ///////////////////////////////////////////////////

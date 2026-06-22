@@ -110,8 +110,6 @@ entity vdp is
 		CRAM_DOTS   : in  std_logic := '0';  -- Enable CRAM dots
 		OBJ_LIMIT_HIGH_EN : in std_logic := '0'; -- Enable more sprites and pixels per line
 
-		TRANSP_DETECT : out std_logic;
-		
 		--debug
 		BGA_EN		: in  std_logic;
 		BGB_EN		: in  std_logic;
@@ -2644,19 +2642,6 @@ begin
 				else
 					col := BGCOL;
 				end if;
-
-				if OBJ_COLINFO2_Q(3 downto 0) /= "0000" and OBJ_COLINFO2_Q(6) = '1' and (SHI='0' or OBJ_COLINFO2_Q(5 downto 1) /= "11111") then
-					TRANSP_DETECT <= '0';
-				elsif BGA_COLINFO_Q_B(6) = '1' and BGA_COLINFO_Q_B(7) = '1' then
-					TRANSP_DETECT <= '1';
-				elsif BGB_COLINFO_Q_B(6) = '1' and BGB_COLINFO_Q_B(7) = '1' then
-					TRANSP_DETECT <= '1';
-				elsif OBJ_COLINFO2_Q(3 downto 0) /= "0000" and (SHI='0' or OBJ_COLINFO2_Q(5 downto 1) /= "11111") then
-					TRANSP_DETECT <= '0';
-				else
-					TRANSP_DETECT <= BGA_COLINFO_Q_B(7);
-				end if;
-
 				case DBG(8 downto 7) is
 					when "00" => cold := BGCOL;
 					when "01" => cold := OBJ_COLINFO2_Q(5 downto 0);

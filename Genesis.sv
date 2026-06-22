@@ -261,9 +261,6 @@ localparam CONF_STR = {
 	"O89,Auto Region,Header,File Ext,Disabled;",
 	"D2ORS,Priority,US>EU>JP,EU>US>JP,US>JP>EU,JP>US>EU;",
 	"-;",
-	"C,Cheats;",
-	"H1OO,Cheats Enabled,Yes,No;",
-	"-;",
 	"OD,Autosave,Off,On;",
 	"H6D0RG,Load Backup RAM;",
 	"H6D0RH,Save Backup RAM;",
@@ -369,7 +366,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.status(status),
 	.status_in({status[63:8],region_req,status[5:0]}),
 	.status_set(region_set),
-	.status_menumask({status[13],en216p,!gun_mode,~dbg_menu,status[8],~gg_available,~bk_ena}),
+	.status_menumask({status[13],en216p,!gun_mode,~dbg_menu,status[8],~bk_ena}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_index(ioctl_index),
@@ -400,9 +397,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 wire [1:0] gun_mode = status[41:40];
 wire       gun_btn_mode = status[42];
 
-wire code_index = &ioctl_index;
-wire cart_download = ioctl_download & ~code_index;
-wire code_download = ioctl_download & code_index;
+wire cart_download = ioctl_download;
 
 reg osd_btn = 0;
 always @(posedge clk_sys) begin
@@ -494,38 +489,6 @@ always @(posedge CLK_50M) begin
 	end
 end
 
-///////////////////////////////////////////////////
-// Code loading for WIDE IO (16 bit)
-reg [128:0] gg_code;
-wire        gg_available;
-
-// Code layout:
-// {clock bit, code flags,     32'b address, 32'b compare, 32'b replace}
-//  128        127:96          95:64         63:32         31:0
-// Integer values are in BIG endian byte order, so it up to the loader
-// or generator of the code to re-arrange them correctly.
-
-always_ff @(posedge clk_sys) begin
-	gg_code[128] <= 1'b0;
-
-	if (code_download & ioctl_wr) begin
-		case (ioctl_addr[3:0])
-			0:  gg_code[111:96]  <= ioctl_data; // Flags Bottom Word
-			2:  gg_code[127:112] <= ioctl_data; // Flags Top Word
-			4:  gg_code[79:64]   <= ioctl_data; // Address Bottom Word
-			6:  gg_code[95:80]   <= ioctl_data; // Address Top Word
-			8:  gg_code[47:32]   <= ioctl_data; // Compare Bottom Word
-			10: gg_code[63:48]   <= ioctl_data; // Compare top Word
-			12: gg_code[15:0]    <= ioctl_data; // Replace Bottom Word
-			14: begin
-				gg_code[31:16]   <= ioctl_data; // Replace Top Word
-				gg_code[128]     <=  1'b1;      // Clock it in
-			end
-		endcase
-	end
-end
-
-///////////////////////////////////////////////////
 wire [3:0] r, g, b;
 wire vs,hs;
 wire ce_pix;
@@ -577,11 +540,6 @@ system system
 	.RESOLUTION(resolution),
 	.FAST_FIFO(fifo_quirk),
 	.SCHAN_QUIRK(schan_quirk),
-
-	.GG_RESET(code_download && ioctl_wr && !ioctl_addr),
-	.GG_EN(status[24]),
-	.GG_CODE(gg_code),
-	.GG_AVAILABLE(gg_available),
 
 	.J3BUT(~status[5]),
 	.JOY_1(status[4] ^ status[45] ? joystick_1 : joystick_0),

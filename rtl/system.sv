@@ -58,11 +58,6 @@ module system
 
 	input   [1:0] TURBO,
 
-	input         GG_RESET,
-	input         GG_EN,
-	input [128:0] GG_CODE,
-	output        GG_AVAILABLE,
-
 	input  [14:0] BRAM_A,
 	input  [15:0] BRAM_DI,
 	output [15:0] BRAM_DO,
@@ -279,7 +274,7 @@ fx68k M68K
 	.IPL0n(M68K_IPL_N[0]),
 	.IPL1n(M68K_IPL_N[1]),
 	.IPL2n(M68K_IPL_N[2]),
-	.iEdb(genie_data),
+	.iEdb(M68K_MBUS_D),
 	.oEdb(M68K_DO),
 	.eab(M68K_A)
 );
@@ -287,24 +282,6 @@ fx68k M68K
 
 assign DBG_M68K_A = {M68K_A,1'b0};
 assign DBG_VBUS_A = {VBUS_A,1'b0};
-
-//--------------------------------------------------------------
-// CHEAT CODES
-//--------------------------------------------------------------
-
-wire [15:0] genie_data;
-CODES #(.ADDR_WIDTH(24), .DATA_WIDTH(16), .BIG_ENDIAN(1)) codes
-(
-	.clk(MCLK),
-	.reset(LOADING | GG_RESET),
-	.enable(~GG_EN),
-	.code(GG_CODE),
-	.available(GG_AVAILABLE),
-	.addr_in({M68K_A[23:1], 1'b0}),
-	.data_in(M68K_MBUS_D),
-	.data_out(genie_data)
-);
-
 
 //--------------------------------------------------------------
 // VDP + PSG

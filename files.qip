@@ -14,9 +14,6 @@ set_global_assignment -name VHDL_FILE rtl/vdp.vhd
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/cofi.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/lightgun.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/gen_io.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/teamplayer.sv
-set_global_assignment -name VERILOG_FILE rtl/fourway.v
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/multitap.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/system.sv
 set_global_assignment -name SDC_FILE Genesis.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE Genesis.sv

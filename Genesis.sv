@@ -288,7 +288,6 @@ localparam CONF_STR = {
 	"P2O4,Swap Joysticks,No,Yes;",
 	"P2O5,6 Buttons Mode,No,Yes;",
 	"P2oD,SNAC,Off,On;",
-	"P2o57,Multitap,Disabled,4-Way,TeamPlayer: Port1,TeamPlayer: Port2,J-Cart;",
 	"P2-;",
 	"P2OIJ,Mouse,None,Port1,Port2;",
 	"P2OK,Mouse Flip Y,No,Yes;",
@@ -318,7 +317,7 @@ localparam CONF_STR = {
 
 wire [63:0] status;
 wire  [1:0] buttons;
-wire [11:0] joystick_0,joystick_1,joystick_2,joystick_3,joystick_4;
+wire [11:0] joystick_0,joystick_1;
 wire  [7:0] joy0_x,joy0_y,joy1_x,joy1_y;
 wire        ioctl_download;
 wire        ioctl_wr;
@@ -353,9 +352,6 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 
 	.joystick_0(joystick_0),
 	.joystick_1(joystick_1),
-	.joystick_2(joystick_2),
-	.joystick_3(joystick_3),
-	.joystick_4(joystick_4),
 	.joystick_l_analog_0({joy0_y, joy0_x}),
 	.joystick_l_analog_1({joy1_y, joy1_x}),
 
@@ -544,10 +540,6 @@ system system
 	.J3BUT(~status[5]),
 	.JOY_1(status[4] ^ status[45] ? joystick_1 : joystick_0),
 	.JOY_2(status[4] ^ status[45] ? joystick_0 : joystick_1),
-	.JOY_3(joystick_2),
-	.JOY_4(joystick_3),
-	.JOY_5(joystick_4),
-	.MULTITAP(status[39:37]),
 
 	.MOUSE(ps2_mouse),
 	.MOUSE_OPT(status[20:18]),

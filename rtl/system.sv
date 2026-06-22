@@ -82,10 +82,6 @@ module system
 	input         J3BUT,
 	input  [11:0] JOY_1,
 	input  [11:0] JOY_2,
-	input  [11:0] JOY_3,
-	input  [11:0] JOY_4,
-	input  [11:0] JOY_5,
-	input   [2:0] MULTITAP,
 
 	input  [24:0] MOUSE,
 	input   [2:0] MOUSE_OPT,
@@ -471,11 +467,7 @@ reg         IO_SEL;
 wire  [7:0] IO_DO;
 wire        IO_DTACK_N;
 
-reg         JCART_SEL;
-wire [15:0] JCART_DO;
-wire        JCART_DTACK_N;
-
-multitap multitap
+gen_io io
 (
 	.RESET(hard_reset),
 	.CLK(MCLK),
@@ -508,48 +500,7 @@ multitap multitap
 	.P2_X(~JOY_2[9]),
 	.P2_Y(~JOY_2[10]),
 	.P2_Z(~JOY_2[11]),
-
-	.P3_UP(~JOY_3[3]),
-	.P3_DOWN(~JOY_3[2]),
-	.P3_LEFT(~JOY_3[1]),
-	.P3_RIGHT(~JOY_3[0]),
-	.P3_A(~JOY_3[4]),
-	.P3_B(~JOY_3[5]),
-	.P3_C(~JOY_3[6]),
-	.P3_START(~JOY_3[7]),
-	.P3_MODE(~JOY_3[8]),
-	.P3_X(~JOY_3[9]),
-	.P3_Y(~JOY_3[10]),
-	.P3_Z(~JOY_3[11]),
-
-	.P4_UP(~JOY_4[3]),
-	.P4_DOWN(~JOY_4[2]),
-	.P4_LEFT(~JOY_4[1]),
-	.P4_RIGHT(~JOY_4[0]),
-	.P4_A(~JOY_4[4]),
-	.P4_B(~JOY_4[5]),
-	.P4_C(~JOY_4[6]),
-	.P4_START(~JOY_4[7]),
-	.P4_MODE(~JOY_4[8]),
-	.P4_X(~JOY_4[9]),
-	.P4_Y(~JOY_4[10]),
-	.P4_Z(~JOY_4[11]),
-	
-	.P5_UP(~JOY_5[3]),
-	.P5_DOWN(~JOY_5[2]),
-	.P5_LEFT(~JOY_5[1]),
-	.P5_RIGHT(~JOY_5[0]),
-	.P5_A(~JOY_5[4]),
-	.P5_B(~JOY_5[5]),
-	.P5_C(~JOY_5[6]),
-	.P5_START(~JOY_5[7]),
-	.P5_MODE(~JOY_5[8]),
-	.P5_X(~JOY_5[9]),
-	.P5_Y(~JOY_5[10]),
-	.P5_Z(~JOY_5[11]),
-
-	.FOURWAY_EN(MULTITAP == 1),
-	.TEAMPLAYER_EN({MULTITAP == 3,MULTITAP == 2}),
+	.DISK(1'b0),
 
 	.MOUSE(MOUSE),
 	.MOUSE_OPT(MOUSE_OPT),
@@ -575,11 +526,7 @@ multitap multitap
 	.DI(MBUS_DO[7:0]),
 	.DO(IO_DO),
 	.DTACK_N(IO_DTACK_N),
-	.HL(HL),
-
-	.JCART_SEL(JCART_SEL),
-	.JCART_DO(JCART_DO),
-	.JCART_DTACK_N(JCART_DTACK_N)
+	.HL(HL)
 );
 
 
@@ -722,14 +669,13 @@ localparam 	MBUS_IDLE         = 0,
 				MBUS_ROM_WRITE    = 4,
 				MBUS_VDP_READ     = 5,
 				MBUS_IO_READ      = 6,
-				MBUS_JCRT_READ    = 7,
-				MBUS_SRAM_READ    = 8,
-				MBUS_ZBUS_PRE     = 9,
-				MBUS_ZBUS_WS 	   = 10,
-				MBUS_ZBUS_READ    = 11,
-				MBUS_REFRESH      = 12,
-				MBUS_FINISH       = 13,
-				MBUS_Z80_PREREAD  = 14;
+				MBUS_SRAM_READ    = 7,
+				MBUS_ZBUS_PRE     = 8,
+				MBUS_ZBUS_WS 	   = 9,
+				MBUS_ZBUS_READ    = 10,
+				MBUS_REFRESH      = 11,
+				MBUS_FINISH       = 12,
+				MBUS_Z80_PREREAD  = 13;
 
 				
 always @(posedge MCLK) begin
@@ -856,10 +802,6 @@ always @(posedge MCLK) begin
 						ROM_WE <= 0;
 						ROM_REQ <= ~ROM_ACK;
 						mstate <= MBUS_ROM_READ;
-					end
-					else if ((MULTITAP == 4) && ({MBUS_A,1'b0} == 'h3FFFFE || {MBUS_A,1'b0} == 'h38FFFE)) begin
-						JCART_SEL <= 1;
-						mstate <= MBUS_JCRT_READ;
 					end
 					else if(MBUS_A[23:21] == 1 && ~&MBUS_A[20:19] && ~NORAM_QUIRK) begin
 						// 200000-37FFFF
@@ -1029,13 +971,6 @@ always @(posedge MCLK) begin
 			if(~IO_DTACK_N) begin
 				IO_SEL <= 0;
 				data <= {IO_DO, IO_DO};
-				mstate <= MBUS_FINISH;
-			end
-
-		MBUS_JCRT_READ:
-			if(~JCART_DTACK_N) begin
-				JCART_SEL <= 0;
-				data <= JCART_DO & 16'h3F7F;
 				mstate <= MBUS_FINISH;
 			end
 

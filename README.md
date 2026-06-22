@@ -1,5 +1,5 @@
-# This core has been deprecated in favor of the [**Nuked-MD MegaDrive Core**](https://github.com/MiSTer-devel/MegaDrive_MiSTer)
 
+# This a lite version of the deprecated MiSTer Genesis core with many features removed for faster compiling.
 
 # [SEGA Megadrive/Genesis](https://en.wikipedia.org/wiki/Sega_Genesis) for [MiSTer Platform](https://github.com/MiSTer-devel/Main_MiSTer/wiki)
 
@@ -36,7 +36,6 @@ The header may include several regions - the correct one will be selected depend
 ## Additional features
 
 * Multitaps: 4-way, Team player, J-Cart
-* SVP chip (Virtua Racing)
 * Audio Filters for Model 1, Model 2, Minimal, No Filter.
 * Option to choose between YM2612 and YM3438 (changes Ladder Effect behavior).
 * Composite Blending, smooth dithering patterns in games.

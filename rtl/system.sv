@@ -53,7 +53,6 @@ module system
 	input         EEPROM_QUIRK,
 	input         NORAM_QUIRK,
 	input         PIER_QUIRK,
-	input         SVP_QUIRK, 
 	input         FMBUSY_QUIRK,
 	input         SCHAN_QUIRK,
 
@@ -116,11 +115,6 @@ module system
 	output  [1:0] ROM_BE,
 	output reg    ROM_REQ,
 	input         ROM_ACK,
-
-	output [24:1] ROM_ADDR2,
-	input  [15:0] ROM_DATA2,
-	output        ROM_REQ2,
-	input         ROM_ACK2, 
 	
 	input         EN_HIFI_PCM,
 	input         LADDER,
@@ -455,7 +449,6 @@ vdp vdp
 	.VSCROLL_BUG(0),
 	.BORDER_EN(BORDER),
 	.CRAM_DOTS(CRAM_DOTS),
-	.SVP_QUIRK(SVP_QUIRK),
 	.OBJ_LIMIT_HIGH_EN(OBJ_LIMIT_HIGH),
 
 	.FIELD_OUT(FIELD),
@@ -622,7 +615,7 @@ assign ROM_BE = ~{MBUS_UDS_N, MBUS_LDS_N};
 assign ROM_WDATA = MBUS_DO;
 
 //-----------------------------------------------------------------------
-// 64KB SRAM / 128KB SVP DRAM
+// 64KB SRAM
 //-----------------------------------------------------------------------
 reg SRAM_SEL;
 wire [15:0] sram_addr;
@@ -646,13 +639,13 @@ dpram_dif #(17,8,16,16) sram
 	.clock(MCLK),
 	.address_a(sram_addr),
 	.data_a(sram_di),
-	.wren_a(sram_wren & ~SVP_QUIRK),
+	.wren_a(sram_wren),
 	.q_a(sram_q),
 
-	.address_b(LOADING ? ram_rst_a : SVP_QUIRK ? SVP_DRAM_A : BRAM_A),
+	.address_b(LOADING ? ram_rst_a : BRAM_A),
 	// Initializes SRAM to 0x0 for Sonic 1 Remastered, all other games have SRAM initialized to 0xFF
-	.data_b(LOADING ? (SRAM00_QUIRK ? 16'h0000 : 16'hFFFF) : SVP_QUIRK ? SVP_DRAM_DO : BRAM_DI),
-	.wren_b(LOADING | SVP_DRAM_WE | BRAM_WE),
+	.data_b(LOADING ? (SRAM00_QUIRK ? 16'h0000 : 16'hFFFF) : BRAM_DI),
+	.wren_b(LOADING | BRAM_WE),
 	.q_b(BRAM_DO)
 );
 
@@ -682,48 +675,6 @@ STM95XXX pier_eeprom
 	.ram_di(m95_di),
 	.ram_RnW(m95_rnw)
 );
-
-//-----------------------------------------------------------------------
-// SVP
-//-----------------------------------------------------------------------
-reg         SVP_SEL;
-wire [15:0] SVP_DO;
-wire        SVP_DTACK_N;
-
-wire [15:0] SVP_DRAM_A;
-wire [15:0] SVP_DRAM_DO;
-wire        SVP_DRAM_WE;
-wire [15:0] SVP_DRAM_DI = BRAM_DO;
-
-reg SVP_CLKEN;
-always @(posedge MCLK) SVP_CLKEN <= ~reset & ~SVP_CLKEN;
-
-SVP svp
-(
-	.CLK(MCLK),
-	.CE(SVP_CLKEN),
-	.RST_N(~reset & SVP_QUIRK),
-	.ENABLE(1),
-
-	.BUS_A(MBUS_A[23:1]),
-	.BUS_DO(SVP_DO),
-	.BUS_DI(MBUS_DO),
-	.BUS_SEL(SVP_SEL),
-	.BUS_RNW(MBUS_RNW),
-	.BUS_DTACK_N(SVP_DTACK_N),
-	.DMA_ACTIVE(VBUS_SEL),
-
-	.ROM_A(ROM_ADDR2),
-	.ROM_DI(ROM_DATA2),
-	.ROM_REQ(ROM_REQ2),
-	.ROM_ACK(ROM_ACK2),
-
-	.DRAM_A(SVP_DRAM_A),
-	.DRAM_DI(SVP_DRAM_DI),
-	.DRAM_DO(SVP_DRAM_DO),
-	.DRAM_WE(SVP_DRAM_WE)
-);
-
 
 //-----------------------------------------------------------------------
 // 68K RAM
@@ -799,10 +750,9 @@ localparam 	MBUS_IDLE         = 0,
 				MBUS_ZBUS_PRE     = 9,
 				MBUS_ZBUS_WS 	   = 10,
 				MBUS_ZBUS_READ    = 11,
-				MBUS_SVP_READ     = 12,
-				MBUS_REFRESH      = 13,
-				MBUS_FINISH       = 14,
-				MBUS_Z80_PREREAD  = 15; 
+				MBUS_REFRESH      = 12,
+				MBUS_FINISH       = 13,
+				MBUS_Z80_PREREAD  = 14;
 
 				
 always @(posedge MCLK) begin
@@ -819,7 +769,6 @@ always @(posedge MCLK) begin
 		VDP_MBUS_DTACK_N  <= 1;
 		VDP_SEL <= 0;
 		IO_SEL <= 0;
-		SVP_SEL <= 0; 
 		ZBUS_SEL <= 0;
 		BANK_ROM <= 0;
 		BANK_SRAM <= 0;
@@ -923,18 +872,10 @@ always @(posedge MCLK) begin
 						SRAM_SEL <= 1;
 						mstate <= MBUS_SRAM_READ;
 					end
-					else if(SVP_QUIRK && MBUS_A[23:20] == 3) begin
-						// 300000-37FFFF (+mirrors) SVP DRAM
-						// 390000-39FFFF SVP DRAM cell arrange 1
-						// 3A0000-3AFFFF SVP DRAM cell arrange 2
-						SVP_SEL <= 1;
-						mstate <= MBUS_SVP_READ;
-					end 
 					else if (SCHAN_QUIRK && ~MBUS_RNW && (MBUS_A < 'h400000)) begin
 						mstate <= MBUS_ROM_WRITE;
 					end
 					else if (MBUS_A < ROMSZ) begin
-						if (SVP_QUIRK && msrc == MSRC_VDP) MBUS_A <= MBUS_A - 1'd1;
 						ROM_WE <= 0;
 						ROM_REQ <= ~ROM_ACK;
 						mstate <= MBUS_ROM_READ;
@@ -998,12 +939,6 @@ always @(posedge MCLK) begin
 					mstate <= MBUS_FINISH;
 				end
 				
-				//SVP: A15000-A5000F 
-				else if(MBUS_A[23:4] == 20'hA1500) begin
-					SVP_SEL <= 1;
-					mstate <= MBUS_SVP_READ;
-				end 
-
 				//VDP: C00000-C0001F (+mirrors)
 				else if(MBUS_A[23:21] == 3'b110 && !MBUS_A[18:16] && !MBUS_A[7:5]) begin
 					VDP_SEL <= 1;
@@ -1126,13 +1061,6 @@ always @(posedge MCLK) begin
 				data <= JCART_DO & 16'h3F7F;
 				mstate <= MBUS_FINISH;
 			end
-
-		MBUS_SVP_READ:
-			if(~SVP_DTACK_N) begin
-				SVP_SEL <= 0;
-				data <= SVP_DO;
-				mstate <= MBUS_FINISH;
-			end 
 
 		MBUS_REFRESH:
 			if (M68K_CLKENp) begin

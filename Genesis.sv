@@ -577,7 +577,6 @@ system system
 	.INTERLACE(interlace),
 	.RESOLUTION(resolution),
 	.FAST_FIFO(fifo_quirk),
-	.SVP_QUIRK(svp_quirk),
 	.SCHAN_QUIRK(schan_quirk),
 
 	.GG_RESET(code_download && ioctl_wr && !ioctl_addr),
@@ -630,11 +629,6 @@ system system
 	.ROM_BE(rom_be),
 	.ROM_REQ(rom_req),
 	.ROM_ACK(use_sdr ? sdrom_rdack : ddrom_rdack),
-
-	.ROM_ADDR2(rom_addr2),
-	.ROM_DATA2(rom_data2),
-	.ROM_REQ2(rom_rd2),
-	.ROM_ACK2(rom_rdack2),
 
 	.TRANSP_DETECT(TRANSP_DETECT),
 
@@ -821,10 +815,10 @@ sdram sdram
 	.ack2()
 );
 
-wire [24:1] rom_addr, rom_addr2;
-wire [15:0] sdrom_data, ddrom_data, rom_data2, rom_wdata;
+wire [24:1] rom_addr;
+wire [15:0] sdrom_data, ddrom_data, rom_wdata;
 wire  [1:0] rom_be;
-wire rom_req, sdrom_rdack, ddrom_rdack, rom_rd2, rom_rdack2, rom_we;
+wire rom_req, sdrom_rdack, ddrom_rdack, rom_we;
 
 assign DDRAM_CLK = clk_ram;
 ddram ddram
@@ -843,10 +837,10 @@ ddram ddram
 	.rom_req(rom_req),
 	.rom_ack(ddrom_rdack),
 
-	.rdaddr2(rom_addr2),
-	.dout2(rom_data2),
-	.rd_req2(rom_rd2),
-	.rd_ack2(rom_rdack2)
+	.rdaddr2(24'd0),
+	.dout2(),
+	.rd_req2(1'b0),
+	.rd_ack2()
 );
 
 reg use_sdr;
@@ -962,7 +956,6 @@ reg eeprom_quirk = 0;
 reg fifo_quirk = 0;
 reg noram_quirk = 0;
 reg pier_quirk = 0;
-reg svp_quirk = 0;
 reg fmbusy_quirk = 0;
 reg schan_quirk = 0;
 reg gun_type = 0;
@@ -972,7 +965,7 @@ always @(posedge clk_sys) begin
 	reg old_download;
 	old_download <= cart_download;
 
-	if(~old_download && cart_download) {fifo_quirk,eeprom_quirk,sram_quirk,sram00_quirk,noram_quirk,pier_quirk,svp_quirk,fmbusy_quirk,schan_quirk} <= 0;
+	if(~old_download && cart_download) {fifo_quirk,eeprom_quirk,sram_quirk,sram00_quirk,noram_quirk,pier_quirk,fmbusy_quirk,schan_quirk} <= 0;
 
 	if(ioctl_wr & cart_download) begin
 		if(ioctl_addr == 'h182) cart_id[63:56] <= ioctl_data[15:8];
@@ -999,8 +992,6 @@ always @(posedge clk_sys) begin
 			else if(cart_id == "T-89016 ") fifo_quirk   <= 1; // Clue
 			else if(cart_id == "T-574023") pier_quirk   <= 1; // Pier Solar Reprint
 			else if(cart_id == "T-574013") pier_quirk   <= 1; // Pier Solar 1st Edition
-			else if(cart_id == "MK-1229 ") svp_quirk    <= 1; // Virtua Racing EU/US
-			else if(cart_id == "G-7001  ") svp_quirk    <= 1; // Virtua Racing JP
 			else if(cart_id == "T-35036 ") fmbusy_quirk <= 1; // Hellfire US
 			else if(cart_id == "T-25073 ") fmbusy_quirk <= 1; // Hellfire JP
 			else if(cart_id == "MK-1137-") fmbusy_quirk <= 1; // Hellfire EU
@@ -1052,7 +1043,7 @@ always @(posedge clk_sys) begin
 	if(~old_downloading & downloading) bk_ena <= 0;
 
 	//Save file always mounted in the end of downloading state.
-	if(downloading && img_mounted && !img_readonly && ~svp_quirk) bk_ena <= 1;
+	if(downloading && img_mounted && !img_readonly) bk_ena <= 1;
 
 	old_change <= bk_change;
 	if (~old_change & bk_change & ~OSD_STATUS) sav_pending <= status[13];

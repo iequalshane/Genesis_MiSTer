@@ -292,9 +292,6 @@ localparam CONF_STR = {
 	"P3-;",
 	"P3o34,ROM Storage,Auto,SDRAM,DDR3;",
 	"P3-;",
-	"P3OPQ,CPU Turbo,None,Medium,High;",
-	"P3OV,Sprite Limit,Normal,High;",
-	"P3-;",
 
 	"-;",
 	"H3o0,Enable FM,Yes,No;",
@@ -503,8 +500,6 @@ system system
 	.DAC_LDATA(AUDIO_L),
 	.DAC_RDATA(AUDIO_R),
 
-	.TURBO(status[26:25]),
-
 	.RED(r),
 	.GREEN(g),
 	.BLUE(b),
@@ -529,8 +524,6 @@ system system
 	.EN_HIFI_PCM(status[23]), // Option "N"
 	.LADDER(~status[11]),
 	.LPF_MODE(status[15:14]),
-
-	.OBJ_LIMIT_HIGH(status[31]),
 
 	.BRAM_A({sd_lba[6:0],sd_buff_addr}),
 	.BRAM_DI(sd_buff_dout),

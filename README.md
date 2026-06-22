@@ -37,5 +37,3 @@ The header may include several regions - the correct one will be selected depend
 
 * Audio Filters for Model 1, Model 2, Minimal, No Filter.
 * Option to choose between YM2612 and YM3438 (changes Ladder Effect behavior).
-* Sprite Limit, enables more sprites.
-* CPU Turbo, mitigates slowdowns.

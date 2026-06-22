@@ -108,7 +108,6 @@ entity vdp is
 		VSCROLL_BUG : in  std_logic := '1'; -- 0 - use nicer effect, 1 - HW original
 		BORDER_EN   : in  std_logic := '1';  -- Enable border
 		CRAM_DOTS   : in  std_logic := '0';  -- Enable CRAM dots
-		OBJ_LIMIT_HIGH_EN : in std_logic := '0'; -- Enable more sprites and pixels per line
 
 		--debug
 		BGA_EN		: in  std_logic;
@@ -1691,10 +1690,8 @@ end process;
 OBJ_MAX_FRAME <= conv_std_logic_vector(OBJ_MAX_FRAME_H40, 7) when H40 = '1' else
                  conv_std_logic_vector(OBJ_MAX_FRAME_H32, 7);
 
-OBJ_MAX_LINE  <= conv_std_logic_vector(OBJ_MAX_LINE_H40, 6) when H40 = '1' and OBJ_LIMIT_HIGH_EN = '0' else
-				 conv_std_logic_vector(OBJ_MAX_LINE_H40_HIGH, 6) when H40 = '1' and OBJ_LIMIT_HIGH_EN = '1' else
-				 conv_std_logic_vector(OBJ_MAX_LINE_H32, 6) when H40 = '0' and OBJ_LIMIT_HIGH_EN = '0' else
-				 conv_std_logic_vector(OBJ_MAX_LINE_H32_HIGH, 6) when H40 = '0' and OBJ_LIMIT_HIGH_EN = '1';
+OBJ_MAX_LINE  <= conv_std_logic_vector(OBJ_MAX_LINE_H40, 6) when H40 = '1' else
+				 conv_std_logic_vector(OBJ_MAX_LINE_H32, 6);
 
 -- Write-through cache for Y, Link and size fields
 process( RST_N, CLK )
@@ -2209,7 +2206,7 @@ begin
 				end if;
 
 				-- limit total sprite pixels per line
-				if (OBJ_PIX = H_DISP_WIDTH AND OBJ_LIMIT_HIGH_EN = '0') OR (OBJ_PIX = H_TOTAL_WIDTH AND OBJ_LIMIT_HIGH_EN = '1') then
+				if OBJ_PIX = H_DISP_WIDTH then
 					OBJ_DOT_OVERFLOW <= '1';
 					SP3C <= SP3C_DONE;
 					SOVR_SET <= '1';
@@ -2492,11 +2489,7 @@ begin
 				when "1010" => BGB_MAPPING_EN <= '1';
 				when "1100" => SP2_EN <= '1';
 				--when "1110" => BGB_PATTERN_EN <= '1';
-				when "0000" =>
-					--BGB_PATTERN_EN <= '1';
-					if OBJ_LIMIT_HIGH_EN = '1' then
-						SP2_EN <= '1'; -- Update SP2 twice as often when sprite limit is increased
-					end if;
+				when "0000" => null;
 				when others => null;
 			end case;
 

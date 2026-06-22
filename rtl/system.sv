@@ -56,8 +56,6 @@ module system
 	input         FMBUSY_QUIRK,
 	input         SCHAN_QUIRK,
 
-	input   [1:0] TURBO,
-
 	input  [14:0] BRAM_A,
 	input  [15:0] BRAM_DI,
 	output [15:0] BRAM_DO,
@@ -93,7 +91,6 @@ module system
 	
 	input         EN_HIFI_PCM,
 	input         LADDER,
-	input         OBJ_LIMIT_HIGH,
 
 	//debug
 	input         PAUSE_EN,
@@ -164,8 +161,8 @@ always @(negedge MCLK) begin
 		if (VCLKCNT == VCLKMAX) begin
 			VCLKCNT <= 0;
 			M68K_CLKENp <= ~PAUSE_EN;
-			VCLKMAX <= (TURBO == 2) ? 4'd1 : (TURBO == 1) ? 4'd3 : 4'd6;
-			VCLKMID <= (TURBO == 2) ? 4'd0 : (TURBO == 1) ? 4'd1 : 4'd3;
+			VCLKMAX <= 4'd6;
+			VCLKMID <= 4'd3;
 		end
 
 		M68K_CLKENn <= 0;
@@ -400,11 +397,10 @@ vdp vdp
 	.BR_N(VBUS_BR_N),
 	.BGACK_N(VBUS_BGACK_N),
 
-	.VRAM_SPEED(~(FAST_FIFO|TURBO)),
+	.VRAM_SPEED(~FAST_FIFO),
 	.VSCROLL_BUG(0),
 	.BORDER_EN(BORDER),
 	.CRAM_DOTS(CRAM_DOTS),
-	.OBJ_LIMIT_HIGH_EN(OBJ_LIMIT_HIGH),
 
 	.FIELD_OUT(FIELD),
 	.INTERLACE(INTERLACE),

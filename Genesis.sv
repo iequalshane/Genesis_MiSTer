@@ -255,7 +255,7 @@ video_freak video_freak
 `include "build_id.v"
 localparam CONF_STR = {
 	"Genesis;;",
-	"FS,BINGENMD ;",
+	"FS1,BINGENMD ;",
 	"-;",
 	"O67,Region,JP,US,EU;",
 	"O89,Auto Region,Header,File Ext,Disabled;",

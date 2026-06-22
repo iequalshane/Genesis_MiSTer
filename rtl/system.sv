@@ -46,20 +46,6 @@ module system
 	input         LOADING,
 	input         PAL,
 	input         EXPORT,
-	input         FAST_FIFO,
-	input         SRAM_QUIRK,
-	input         SRAM00_QUIRK,
-	input         EEPROM_QUIRK,
-	input         NORAM_QUIRK,
-	input         PIER_QUIRK,
-	input         FMBUSY_QUIRK,
-	input         SCHAN_QUIRK,
-
-	input  [14:0] BRAM_A,
-	input  [15:0] BRAM_DI,
-	output [15:0] BRAM_DO,
-	input         BRAM_WE,
-	output        BRAM_CHANGE,
 
 	output  [3:0] RED,
 	output  [3:0] GREEN,
@@ -83,7 +69,7 @@ module system
 	output [24:1] ROM_ADDR,
 	input  [15:0] ROM_DATA,
 	output [15:0] ROM_WDATA,
-	output reg    ROM_WE,
+	output        ROM_WE,
 	output  [1:0] ROM_BE,
 	output reg    ROM_REQ,
 	input         ROM_ACK,
@@ -395,7 +381,7 @@ vdp vdp
 	.BR_N(VBUS_BR_N),
 	.BGACK_N(VBUS_BGACK_N),
 
-	.VRAM_SPEED(~FAST_FIFO),
+	.VRAM_SPEED(1'b1),
 	.VSCROLL_BUG(0),
 	.BORDER_EN(BORDER),
 	.CRAM_DOTS(CRAM_DOTS),
@@ -483,71 +469,10 @@ gen_io io
 // ROM
 //-----------------------------------------------------------------------
 
-assign ROM_ADDR = BANK_ROM ? {BANK_REG[MBUS_A[21:19]], MBUS_A[18:1]} : MBUS_A;
+assign ROM_ADDR = MBUS_A;
 assign ROM_BE = ~{MBUS_UDS_N, MBUS_LDS_N};
 assign ROM_WDATA = MBUS_DO;
-
-//-----------------------------------------------------------------------
-// 64KB SRAM
-//-----------------------------------------------------------------------
-reg SRAM_SEL;
-wire [15:0] sram_addr;
-wire [7:0] sram_di;
-wire sram_wren;
-
-always_comb begin
-	if (PIER_QUIRK) begin
-		sram_addr = {4'b0000, m95_addr};
-		sram_di = m95_di;
-		sram_wren = m95_rnw;
-	end else begin
-		sram_addr = MBUS_A[16:1];
-		sram_di = MBUS_DO[7:0];
-		sram_wren = SRAM_SEL & ~MBUS_RNW;
-	end
-end
-
-dpram_dif #(17,8,16,16) sram
-(
-	.clock(MCLK),
-	.address_a(sram_addr),
-	.data_a(sram_di),
-	.wren_a(sram_wren),
-	.q_a(sram_q),
-
-	.address_b(LOADING ? ram_rst_a : BRAM_A),
-	// Initializes SRAM to 0x0 for Sonic 1 Remastered, all other games have SRAM initialized to 0xFF
-	.data_b(LOADING ? (SRAM00_QUIRK ? 16'h0000 : 16'hFFFF) : BRAM_DI),
-	.wren_b(LOADING | BRAM_WE),
-	.q_b(BRAM_DO)
-);
-
-wire [7:0] sram_q;
-assign BRAM_CHANGE = sram_wren;
-
-//-----------------------------------------------------------------------
-// EEPROM Handling
-//-----------------------------------------------------------------------
-reg ep_si, m95_so, ep_sck, ep_hold, ep_cs;
-wire [7:0] m95_di, m95_q;
-wire [11:0] m95_addr;
-wire m95_rnw;
-
-STM95XXX pier_eeprom
-(
-	.clk(MCLK),
-	.enable(PIER_QUIRK),
-	.so(m95_so),
-	.si(ep_si),
-	.sck(ep_sck),
-	.hold_n(ep_hold),
-	.cs_n(ep_cs),
-	.wp_n(1'b1),
-	.ram_addr(m95_addr),
-	.ram_q(sram_q),
-	.ram_di(m95_di),
-	.ram_RnW(m95_rnw)
-);
+assign ROM_WE = 1'b0;
 
 //-----------------------------------------------------------------------
 // 68K RAM
@@ -599,10 +524,6 @@ reg        MBUS_LDS_N;
 
 reg [15:0] NO_DATA;
 
-reg  [4:0] BANK_REG[0:7];
-reg        BANK_ROM;
-reg        BANK_SRAM;
-
 reg  [3:0] mstate;
 reg  [1:0] msrc;
 	
@@ -615,21 +536,18 @@ localparam 	MBUS_IDLE         = 0,
 				MBUS_SELECT       = 1,
 				MBUS_RAM_READ     = 2,
 				MBUS_ROM_READ     = 3,
-				MBUS_ROM_WRITE    = 4,
-				MBUS_VDP_READ     = 5,
-				MBUS_IO_READ      = 6,
-				MBUS_SRAM_READ    = 7,
-				MBUS_ZBUS_PRE     = 8,
-				MBUS_ZBUS_WS 	   = 9,
-				MBUS_ZBUS_READ    = 10,
-				MBUS_REFRESH      = 11,
-				MBUS_FINISH       = 12,
-				MBUS_Z80_PREREAD  = 13;
+				MBUS_VDP_READ     = 4,
+				MBUS_IO_READ      = 5,
+				MBUS_ZBUS_PRE     = 6,
+				MBUS_ZBUS_WS 	   = 7,
+				MBUS_ZBUS_READ    = 8,
+				MBUS_REFRESH      = 9,
+				MBUS_FINISH       = 10,
+				MBUS_Z80_PREREAD  = 11;
 
 				
 always @(posedge MCLK) begin
 	reg [15:0] data;
-	reg  [3:0] pier_count;
 	reg [8:0] refresh_timer;
 	reg rfs_pend;
 	reg [1:0] rfs_wait;
@@ -642,13 +560,9 @@ always @(posedge MCLK) begin
 		VDP_SEL <= 0;
 		IO_SEL <= 0;
 		ZBUS_SEL <= 0;
-		BANK_ROM <= 0;
-		BANK_SRAM <= 0;
 		mstate <= MBUS_IDLE;
-		pier_count <= 0;
 		MBUS_RNW <= 1;
 		NO_DATA <= 'h4E71;
-		BANK_REG <= '{0,1,2,3,4,5,6,7};
 	end
 	else begin
 	/*
@@ -670,7 +584,6 @@ always @(posedge MCLK) begin
 		MBUS_IDLE:
 			begin
 				CTRL_SEL <= 0;
-				SRAM_SEL <= 0;
 				RAM_SEL <= 0;
 				MBUS_RNW <= 1;
 				MBUS_UDS_N <= 1;
@@ -723,39 +636,9 @@ always @(posedge MCLK) begin
 
 				if (MBUS_A[23:20]<'hA || (msrc == MSRC_Z80 && MBUS_A[23:20]<'hE && ROMSZ[24:20]>='hA)) begin
 					//ROM: 000000-9FFFFF (A00000-DFFFFF)
-					if (BANK_SRAM && MBUS_A[23:21] == 1) begin
-						// 200000-3FFFFF SRAM overrides ROM when bank is selected
-						SRAM_SEL <= 1;
-						mstate <= MBUS_SRAM_READ;
-					end
-					else if (PIER_QUIRK && ({MBUS_A,1'b0} == 'h0015E6 || {MBUS_A,1'b0} == 'h0015E8)) begin
-						if (pier_count < 'h6) begin
-							pier_count <= pier_count + 1'h1;
-							data <= MBUS_A[1] ? 16'h0 : 16'h0010;
-						end else begin
-							data <= MBUS_A[1] ? 16'h0001 : 16'h8010;
-						end
-					end
-					else if (EEPROM_QUIRK && {MBUS_A,1'b0} == 'h200000) begin
-						data <= 0;
-						mstate <= MBUS_FINISH;
-					end
-					else if ((SRAM_QUIRK | SRAM00_QUIRK) && {MBUS_A,1'b0} == 'h200000) begin
-						SRAM_SEL <= 1;
-						mstate <= MBUS_SRAM_READ;
-					end
-					else if (SCHAN_QUIRK && ~MBUS_RNW && (MBUS_A < 'h400000)) begin
-						mstate <= MBUS_ROM_WRITE;
-					end
-					else if (MBUS_A < ROMSZ) begin
-						ROM_WE <= 0;
+					if (MBUS_A < ROMSZ) begin
 						ROM_REQ <= ~ROM_ACK;
 						mstate <= MBUS_ROM_READ;
-					end
-					else if(MBUS_A[23:21] == 1 && ~&MBUS_A[20:19] && ~NORAM_QUIRK) begin
-						// 200000-37FFFF
-						SRAM_SEL <= 1;
-						mstate <= MBUS_SRAM_READ;
 					end
 					else begin
 						data <= 0;
@@ -779,34 +662,6 @@ always @(posedge MCLK) begin
 					mstate <= MBUS_FINISH;
 				end
 
-				// BANK Register A13XXX
-				else if (MBUS_A[23:8] == 'hA130) begin
-					if (~MBUS_RNW) begin
-						if (ROMSZ > 'h200000) begin // SSF2/Pier Solar ROM banking
-							if (MBUS_A[3:1]) begin
-								BANK_ROM <= 1;
-								if (~PIER_QUIRK) begin // SSF2
-									BANK_REG[MBUS_A[3:1]] <= MBUS_DO[4:0];
-								end
-								else if (MBUS_A[3:1] == 4) begin // Pier EEPROM
-									{ep_cs, ep_hold , ep_sck, ep_si} <= MBUS_DO[3:0];
-								end
-								else if (~MBUS_A[3]) begin // Pier Banks
-									BANK_REG[{1'b1,MBUS_A[2:1]}] <= MBUS_DO[3:0];
-								end
-							end
-							else if (~PIER_QUIRK) begin // SRAM control only in the first register on SSF2 mapper
-							   BANK_SRAM <= {MBUS_DO[0]};
-							end
-						end else begin
-							BANK_SRAM <= {MBUS_DO[0]};
-						end
-					end else if (PIER_QUIRK && MBUS_A[3:1] == 'h5) begin
-						data <= {15'h7FFF, m95_so};
-					end
-					mstate <= MBUS_FINISH;
-				end
-				
 				//VDP: C00000-C0001F (+mirrors)
 				else if(MBUS_A[23:21] == 3'b110 && !MBUS_A[18:16] && !MBUS_A[7:5]) begin
 					VDP_SEL <= 1;
@@ -870,41 +725,12 @@ always @(posedge MCLK) begin
 				mstate <= MBUS_FINISH;
 			end
 
-		MBUS_ROM_WRITE:
-			case(msrc)
-			MSRC_M68K:
-				if(M68K_AS_N | (~M68K_UDS_N | ~M68K_LDS_N)) begin
-					MBUS_UDS_N <= M68K_UDS_N;
-					MBUS_LDS_N <= M68K_LDS_N;
-					ROM_WE <= 1;
-					ROM_REQ <= ~ROM_ACK;
-					mstate <= MBUS_ROM_READ;
-				end
-
-			MSRC_Z80:
-				begin
-					MBUS_UDS_N <= Z80_A[0];
-					MBUS_LDS_N <= ~Z80_A[0];
-					ROM_WE <= 1;
-					ROM_REQ <= ~ROM_ACK;
-					mstate <= MBUS_ROM_READ;
-				end
-			endcase
-
 		MBUS_ROM_READ:
 			if (ROM_REQ == ROM_ACK) begin
 				data <= ROM_DATA;
 				if(msrc == MSRC_M68K) NO_DATA <= ROM_DATA;
 				if (msrc != MSRC_Z80 || !cycle_cnt)
 					mstate <= MBUS_FINISH;
-			end
-
-		MBUS_SRAM_READ:
-			begin
-				data <= {sram_q,sram_q};
-				if(msrc == MSRC_M68K) NO_DATA <= {sram_q,sram_q};
-				SRAM_SEL <= 0;
-				mstate <= MBUS_FINISH;
 			end
 
 		MBUS_VDP_READ:
@@ -1026,13 +852,11 @@ end
 
 wire       Z80_ZBUS  = ~Z80_A[15] && ~&Z80_A[14:8];
 
-wire       ZBUS_NO_BUSY = ZBUS_A[14] && ~|ZBUS_A[13:2] && |ZBUS_A[1:0] && FMBUSY_QUIRK;
-
 reg        ZBUS_SEL;
 reg [14:0] ZBUS_A;
 reg        ZBUS_WE;
 reg  [7:0] ZBUS_DO;
-wire [7:0] ZBUS_DI = ZRAM_SEL ? ZRAM_DO : (FM_SEL ? (ZBUS_NO_BUSY ? {1'b0, FM_DO[6:0]} : FM_DO) : 8'hFF);
+wire [7:0] ZBUS_DI = ZRAM_SEL ? ZRAM_DO : (FM_SEL ? FM_DO : 8'hFF);
 
 reg  [7:0] MBUS_ZBUS_D;
 reg  [7:0] Z80_ZBUS_D;

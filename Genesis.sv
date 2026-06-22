@@ -187,7 +187,7 @@ assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
 assign LED_DISK  = 0;
 assign LED_POWER = 0;
-assign LED_USER  = cart_download | sav_pending;
+assign LED_USER  = cart_download;
 
 assign VGA_SCALER= 0;
 assign VGA_DISABLE = 0;
@@ -262,11 +262,6 @@ localparam CONF_STR = {
 	"O89,Auto Region,Header,File Ext,Disabled;",
 	"D2ORS,Priority,US>EU>JP,EU>US>JP,US>JP>EU,JP>US>EU;",
 	"-;",
-	"OD,Autosave,Off,On;",
-	"H6D0RG,Load Backup RAM;",
-	"H6D0RH,Save Backup RAM;",
-	"-;",
-
 	"P1,Audio & Video;",
 	"P1-;",
 	"P1oGH,Aspect Ratio,Original,Full Screen,[ARC1],[ARC2];",
@@ -311,18 +306,6 @@ wire [15:0] ioctl_data;
 wire  [7:0] ioctl_index;
 reg         ioctl_wait;
 
-reg  [31:0] sd_lba;
-reg         sd_rd = 0;
-reg         sd_wr = 0;
-wire        sd_ack;
-wire  [7:0] sd_buff_addr;
-wire [15:0] sd_buff_dout;
-wire [15:0] sd_buff_din;
-wire        sd_buff_wr;
-wire        img_mounted;
-wire        img_readonly;
-wire [63:0] img_size;
-
 wire        forced_scandoubler;
 wire [10:0] ps2_key;
 
@@ -344,7 +327,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.status(status),
 	.status_in({status[63:8],region_req,status[5:0]}),
 	.status_set(region_set),
-	.status_menumask({11'd0,status[13],en216p,~dbg_menu,status[8],~bk_ena}),
+	.status_menumask({12'd0,en216p,~dbg_menu,status[8],1'b0}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_index(ioctl_index),
@@ -352,18 +335,6 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.ioctl_addr(ioctl_addr),
 	.ioctl_dout(ioctl_data),
 	.ioctl_wait(ioctl_wait),
-
-	.sd_lba('{sd_lba}),
-	.sd_rd(sd_rd),
-	.sd_wr(sd_wr),
-	.sd_ack(sd_ack),
-	.sd_buff_addr(sd_buff_addr),
-	.sd_buff_dout(sd_buff_dout),
-	.sd_buff_din('{sd_buff_din}),
-	.sd_buff_wr(sd_buff_wr),
-	.img_mounted(img_mounted),
-	.img_readonly(img_readonly),
-	.img_size(img_size),
 
 	.gamma_bus(gamma_bus),
 	.sdram_sz(sdram_sz),
@@ -470,7 +441,7 @@ wire hblank, vblank;
 wire interlace;
 wire [1:0] resolution;
 
-wire reset = RESET | status[0] | buttons[1] | region_set | bk_loading;
+wire reset = RESET | status[0] | buttons[1] | region_set;
 
 wire [7:0] color_lut[16] = '{
 	8'd0,   8'd27,  8'd49,  8'd71,
@@ -487,12 +458,6 @@ system system
 	.LOADING(cart_download),
 	.EXPORT(|status[7:6]),
 	.PAL(PAL),
-	.SRAM_QUIRK(sram_quirk),
-	.SRAM00_QUIRK(sram00_quirk),
-	.EEPROM_QUIRK(eeprom_quirk),
-	.NORAM_QUIRK(noram_quirk),
-	.PIER_QUIRK(pier_quirk),
-	.FMBUSY_QUIRK(fmbusy_quirk),
 
 	.DAC_LDATA(AUDIO_L),
 	.DAC_RDATA(AUDIO_R),
@@ -510,8 +475,6 @@ system system
 	.FIELD(VGA_F1),
 	.INTERLACE(interlace),
 	.RESOLUTION(resolution),
-	.FAST_FIFO(fifo_quirk),
-	.SCHAN_QUIRK(schan_quirk),
 
 	.JOY_1(status[4] ? joystick_1 : joystick_0),
 	.JOY_2(status[4] ? joystick_0 : joystick_1),
@@ -519,12 +482,6 @@ system system
 	.ENABLE_FM(~dbg_menu | ~status[32]),
 	.ENABLE_PSG(~dbg_menu | ~status[33]),
 	.EN_HIFI_PCM(status[23]), // Option "N"
-
-	.BRAM_A({sd_lba[6:0],sd_buff_addr}),
-	.BRAM_DI(sd_buff_dout),
-	.BRAM_DO(sd_buff_din),
-	.BRAM_WE(sd_buff_wr & sd_ack),
-	.BRAM_CHANGE(bk_change),
 
 	.ROMSZ(rom_sz[24:1]),
 	.ROM_ADDR(rom_addr),
@@ -783,124 +740,6 @@ always @(posedge clk_sys) begin
 			else if(ioctl_data[15:8] == "E") hdr_e <= 1;
 		end
 		if(ioctl_addr == 'h200) cart_hdr_ready <= 1;
-	end
-end
-
-reg sram_quirk = 0;
-reg sram00_quirk = 0;
-reg eeprom_quirk = 0;
-reg fifo_quirk = 0;
-reg noram_quirk = 0;
-reg pier_quirk = 0;
-reg fmbusy_quirk = 0;
-reg schan_quirk = 0;
-always @(posedge clk_sys) begin
-	reg [63:0] cart_id;
-	reg old_download;
-	old_download <= cart_download;
-
-	if(~old_download && cart_download) {fifo_quirk,eeprom_quirk,sram_quirk,sram00_quirk,noram_quirk,pier_quirk,fmbusy_quirk,schan_quirk} <= 0;
-
-	if(ioctl_wr & cart_download) begin
-		if(ioctl_addr == 'h182) cart_id[63:56] <= ioctl_data[15:8];
-		if(ioctl_addr == 'h184) cart_id[55:40] <= {ioctl_data[7:0],ioctl_data[15:8]};
-		if(ioctl_addr == 'h186) cart_id[39:24] <= {ioctl_data[7:0],ioctl_data[15:8]};
-		if(ioctl_addr == 'h188) cart_id[23:08] <= {ioctl_data[7:0],ioctl_data[15:8]};
-		if(ioctl_addr == 'h18A) cart_id[07:00] <= ioctl_data[7:0];
-		if(ioctl_addr == 'h18C) begin
-			     if(cart_id == "T-081276") sram_quirk   <= 1; // NFL Quarterback Club
-			else if(cart_id == "T-81406 ") sram_quirk   <= 1; // NBA Jam TE
-			else if(cart_id == "T-081586") sram_quirk   <= 1; // NFL Quarterback Club '96
-			else if(cart_id == "T-81576 ") sram_quirk   <= 1; // College Slam
-			else if(cart_id == "T-81476 ") sram_quirk   <= 1; // Frank Thomas Big Hurt Baseball
-			else if(cart_id == "MK-1215 ") eeprom_quirk <= 1; // Evander Real Deal Holyfield's Boxing
-			else if(cart_id == "G-4060  ") eeprom_quirk <= 1; // Wonder Boy
-			else if(cart_id == "00001211") eeprom_quirk <= 1; // Sports Talk Baseball
-			else if(cart_id == "MK-1228 ") eeprom_quirk <= 1; // Greatest Heavyweights
-			else if(cart_id == "G-5538  ") eeprom_quirk <= 1; // Greatest Heavyweights JP
-			else if(cart_id == "00004076") eeprom_quirk <= 1; // Honoo no Toukyuuji Dodge Danpei
-			else if(cart_id == "T-12046 ") eeprom_quirk <= 1; // Mega Man - The Wily Wars
-			else if(cart_id == "T-12053 ") eeprom_quirk <= 1; // Rockman Mega World
-			else if(cart_id == "G-4524  ") eeprom_quirk <= 1; // Ninja Burai Densetsu
-			else if(cart_id == "T-113016") noram_quirk  <= 1; // Puggsy fake ram check
-			else if(cart_id == "T-89016 ") fifo_quirk   <= 1; // Clue
-			else if(cart_id == "T-574023") pier_quirk   <= 1; // Pier Solar Reprint
-			else if(cart_id == "T-574013") pier_quirk   <= 1; // Pier Solar 1st Edition
-			else if(cart_id == "T-35036 ") fmbusy_quirk <= 1; // Hellfire US
-			else if(cart_id == "T-25073 ") fmbusy_quirk <= 1; // Hellfire JP
-			else if(cart_id == "MK-1137-") fmbusy_quirk <= 1; // Hellfire EU
-			else if(cart_id == "T-68???-") schan_quirk  <= 1; // Game no Kanzume Otokuyou
-			else if(cart_id == " GM 0000") sram00_quirk <= 1; // Sonic 1 Remastered
-		end
-	end
-end
-
-/////////////////////////  BRAM SAVE/LOAD  /////////////////////////////
-
-wire downloading = cart_download;
-
-reg bk_ena = 0;
-reg sav_pending = 0;
-wire bk_change;
-
-always @(posedge clk_sys) begin
-	reg old_downloading = 0;
-	reg old_change = 0;
-
-	old_downloading <= downloading;
-	if(~old_downloading & downloading) bk_ena <= 0;
-
-	//Save file always mounted in the end of downloading state.
-	if(downloading && img_mounted && !img_readonly) bk_ena <= 1;
-
-	old_change <= bk_change;
-	if (~old_change & bk_change & ~OSD_STATUS) sav_pending <= status[13];
-	else if (bk_state) sav_pending <= 0;
-end
-
-wire bk_load    = status[16];
-wire bk_save    = status[17] | (sav_pending & OSD_STATUS);
-reg  bk_loading = 0;
-reg  bk_state   = 0;
-
-always @(posedge clk_sys) begin
-	reg old_downloading = 0;
-	reg old_load = 0, old_save = 0, old_ack;
-
-	old_downloading <= downloading;
-
-	old_load <= bk_load;
-	old_save <= bk_save;
-	old_ack  <= sd_ack;
-
-	if(~old_ack & sd_ack) {sd_rd, sd_wr} <= 0;
-
-	if(!bk_state) begin
-		if(bk_ena & ((~old_load & bk_load) | (~old_save & bk_save))) begin
-			bk_state <= 1;
-			bk_loading <= bk_load;
-			sd_lba <= 0;
-			sd_rd <=  bk_load;
-			sd_wr <= ~bk_load;
-		end
-		if(old_downloading & ~downloading & |img_size & bk_ena) begin
-			bk_state <= 1;
-			bk_loading <= 1;
-			sd_lba <= 0;
-			sd_rd <= 1;
-			sd_wr <= 0;
-		end
-	end else begin
-		if(old_ack & ~sd_ack) begin
-			if(&sd_lba[6:0]) begin
-				bk_loading <= 0;
-				bk_state <= 0;
-			end else begin
-				sd_lba <= sd_lba + 1'd1;
-				sd_rd  <=  bk_loading;
-				sd_wr  <= ~bk_loading;
-			end
-		end
 	end
 end
 

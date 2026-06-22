@@ -79,13 +79,8 @@ module system
 	output        FIELD,
 	output  [1:0] RESOLUTION,
 
-	input         J3BUT,
 	input  [11:0] JOY_1,
 	input  [11:0] JOY_2,
-
-	input   [7:0] SERJOYSTICK_IN,
-	output  [7:0] SERJOYSTICK_OUT,
-	input   [1:0] SER_OPT,
 
 	input  [24:1] ROMSZ,
 	output [24:1] ROM_ADDR,
@@ -462,8 +457,6 @@ gen_io io
 	.CLK(MCLK),
 	.CE(M68K_CLKEN),
 
-	.J3BUT(J3BUT),
-
 	.P1_UP(~JOY_1[3]),
 	.P1_DOWN(~JOY_1[2]),
 	.P1_LEFT(~JOY_1[1]),
@@ -472,10 +465,6 @@ gen_io io
 	.P1_B(~JOY_1[5]),
 	.P1_C(~JOY_1[6]),
 	.P1_START(~JOY_1[7]),
-	.P1_MODE(~JOY_1[8]),
-	.P1_X(~JOY_1[9]),
-	.P1_Y(~JOY_1[10]),
-	.P1_Z(~JOY_1[11]),
 
 	.P2_UP(~JOY_2[3]),
 	.P2_DOWN(~JOY_2[2]),
@@ -485,15 +474,7 @@ gen_io io
 	.P2_B(~JOY_2[5]),
 	.P2_C(~JOY_2[6]),
 	.P2_START(~JOY_2[7]),
-	.P2_MODE(~JOY_2[8]),
-	.P2_X(~JOY_2[9]),
-	.P2_Y(~JOY_2[10]),
-	.P2_Z(~JOY_2[11]),
 	.DISK(1'b0),
-
-	.SERJOYSTICK_IN(SERJOYSTICK_IN),
-	.SERJOYSTICK_OUT(SERJOYSTICK_OUT),
-	.SER_OPT(SER_OPT),
 
 	.PAL(PAL),
 	.EXPORT(EXPORT),

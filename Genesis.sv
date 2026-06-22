@@ -181,6 +181,7 @@ module emu
 
 assign ADC_BUS  = 'Z;
 assign {UART_RTS, UART_TXD, UART_DTR} = 3'b111;
+assign USER_OUT = '1;
 assign BUTTONS   = osd_btn;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
@@ -286,8 +287,6 @@ localparam CONF_STR = {
 	"P2,Input;",
 	"P2-;",
 	"P2O4,Swap Joysticks,No,Yes;",
-	"P2O5,6 Buttons Mode,No,Yes;",
-	"P2oD,SNAC,Off,On;",
 	"P2-;",
 
 	"P3,Miscellaneous;",
@@ -303,9 +302,9 @@ localparam CONF_STR = {
 	"H3o1,Enable PSG,Yes,No;",
 	"H3-;",
 	"R0,Reset;",
-	"J1,A,B,C,Start,Mode,X,Y,Z;",
-	"jn,A,B,R,Start,Select,X,Y,L;", // name map to SNES layout.
-	"jp,Y,B,A,Start,Select,L,X,R;", // positional map to SNES layout (3 button friendly)
+	"J1,A,B,C,Start;",
+	"jn,A,B,R,Start;", // name map to SNES layout.
+	"jp,Y,B,A,Start;", // positional map to SNES layout.
 	"V,v",`BUILD_DATE
 };
 
@@ -352,7 +351,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.status(status),
 	.status_in({status[63:8],region_req,status[5:0]}),
 	.status_set(region_set),
-	.status_menumask({status[13],en216p,~dbg_menu,status[8],~bk_ena}),
+	.status_menumask({11'd0,status[13],en216p,~dbg_menu,status[8],~bk_ena}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_index(ioctl_index),
@@ -523,13 +522,8 @@ system system
 	.FAST_FIFO(fifo_quirk),
 	.SCHAN_QUIRK(schan_quirk),
 
-	.J3BUT(~status[5]),
-	.JOY_1(status[4] ^ status[45] ? joystick_1 : joystick_0),
-	.JOY_2(status[4] ^ status[45] ? joystick_0 : joystick_1),
-
-	.SERJOYSTICK_IN(SERJOYSTICK_IN),
-	.SERJOYSTICK_OUT(SERJOYSTICK_OUT),
-	.SER_OPT(SER_OPT),
+	.JOY_1(status[4] ? joystick_1 : joystick_0),
+	.JOY_2(status[4] ? joystick_0 : joystick_1),
 
 	.ENABLE_FM(~dbg_menu | ~status[32]),
 	.ENABLE_PSG(~dbg_menu | ~status[33]),
@@ -953,36 +947,6 @@ always @(posedge clk_sys) begin
 		end
 	end
 end
-
-wire [7:0] SERJOYSTICK_IN;
-wire [7:0] SERJOYSTICK_OUT;
-wire [1:0] SER_OPT;
-
-always @(posedge clk_sys) begin
-	if (status[45]) begin
-		SERJOYSTICK_IN[0] <= USER_IN[1];//up
-		SERJOYSTICK_IN[1] <= USER_IN[0];//down
-		SERJOYSTICK_IN[2] <= USER_IN[5];//left
-		SERJOYSTICK_IN[3] <= USER_IN[3];//right
-		SERJOYSTICK_IN[4] <= USER_IN[2];//b TL
-		SERJOYSTICK_IN[5] <= USER_IN[6];//c TR GPIO7
-		SERJOYSTICK_IN[6] <= USER_IN[4];//  TH
-		SERJOYSTICK_IN[7] <= 0;
-		SER_OPT[0] <= ~status[4];
-		SER_OPT[1] <= status[4];
-		USER_OUT[1] <= SERJOYSTICK_OUT[0];
-		USER_OUT[0] <= SERJOYSTICK_OUT[1];
-		USER_OUT[5] <= SERJOYSTICK_OUT[2];
-		USER_OUT[3] <= SERJOYSTICK_OUT[3];
-		USER_OUT[2] <= SERJOYSTICK_OUT[4];
-		USER_OUT[6] <= SERJOYSTICK_OUT[5];
-		USER_OUT[4] <= SERJOYSTICK_OUT[6];
-	end else begin
-		SER_OPT  <= 0;
-		USER_OUT <= '1;
-	end
-end
-
 
 //debug
 reg       VDP_BGA_EN = 1;

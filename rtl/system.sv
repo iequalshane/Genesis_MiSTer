@@ -83,17 +83,6 @@ module system
 	input  [11:0] JOY_1,
 	input  [11:0] JOY_2,
 
-	input  [24:0] MOUSE,
-	input   [2:0] MOUSE_OPT,
-	
-	input         GUN_OPT,
-	input         GUN_TYPE,
-	input         GUN_SENSOR,
-	input         GUN_A,
-	input         GUN_B,
-	input         GUN_C,
-	input         GUN_START,
-
 	input   [7:0] SERJOYSTICK_IN,
 	output  [7:0] SERJOYSTICK_OUT,
 	input   [1:0] SER_OPT,
@@ -501,17 +490,6 @@ gen_io io
 	.P2_Y(~JOY_2[10]),
 	.P2_Z(~JOY_2[11]),
 	.DISK(1'b0),
-
-	.MOUSE(MOUSE),
-	.MOUSE_OPT(MOUSE_OPT),
-	
-	.GUN_OPT(GUN_OPT),
-	.GUN_TYPE(GUN_TYPE),
-	.GUN_SENSOR(GUN_SENSOR),
-	.GUN_A(GUN_A),
-	.GUN_B(GUN_B),
-	.GUN_C(GUN_C),
-	.GUN_START(GUN_START),
 
 	.SERJOYSTICK_IN(SERJOYSTICK_IN),
 	.SERJOYSTICK_OUT(SERJOYSTICK_OUT),

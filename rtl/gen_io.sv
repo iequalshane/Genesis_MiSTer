@@ -70,17 +70,6 @@ module gen_io
 
 	input            DISK,
 
-	input     [24:0] MOUSE,
-	input      [2:0] MOUSE_OPT,
-	
-	input            GUN_OPT,
-	input            GUN_TYPE,
-	input            GUN_SENSOR,
-	input            GUN_A,
-	input            GUN_B,
-	input            GUN_C,
-	input            GUN_START,
-
 	input      [7:0] SERJOYSTICK_IN,
 	output     [7:0] SERJOYSTICK_OUT,
 	input      [1:0] SER_OPT,
@@ -117,8 +106,8 @@ always @(posedge RESET or posedge CLK) begin
 				// Read
 				case(A)
 						0: DO <= {EXPORT, PAL, ~DISK, 5'd0};
-						1: DO <= (CTLA & DATA) | (~CTLA & (SER_OPT[0] ? SERJOYSTICK_IN : (MOUSE_OPT[0] ? mdata : PAD1_DO)));
-						2: DO <= (CTLB & DATB) | (~CTLB & (GUN_OPT ? GUN_DO : (SER_OPT[1] ? SERJOYSTICK_IN : (MOUSE_OPT[1] ? mdata : PAD2_DO))));
+						1: DO <= (CTLA & DATA) | (~CTLA & (SER_OPT[0] ? SERJOYSTICK_IN : PAD1_DO));
+						2: DO <= (CTLB & DATB) | (~CTLB & (SER_OPT[1] ? SERJOYSTICK_IN : PAD2_DO));
 						3: DO <= R[3] | ~R[6]; // Unconnected port
 				default: DO <= R[A];
 				endcase
@@ -186,103 +175,14 @@ pad_io pad2
 	.DO(PAD2_DO)
 );
 
-wire [7:0] GUN_DO;
-gun_io gun
-(
-	.RESET(RESET),
-	.CLK(CLK),
-	.CE(CE),
-
-	.GUN_TYPE(GUN_TYPE),
-	.SENSOR(GUN_SENSOR),
-	.P_A(GUN_A),
-	.P_B(GUN_B),
-	.P_C(GUN_C),
-	.P_START(GUN_START),
-
-	.DI((CTLB & DATB) | ~CTLB),
-	.DO(GUN_DO)
-);
-
-reg   [8:0] dx,dy;
-reg   [4:0] mdata;
-reg  [10:0] curdx,curdy;
-wire [10:0] newdx = curdx + {{3{MOUSE[4]}},MOUSE[15:8]};
-wire [10:0] newdy = MOUSE_OPT[2] ? (curdy - {{3{MOUSE[5]}},MOUSE[23:16]}) : (curdy + {{3{MOUSE[5]}},MOUSE[23:16]});
-
-wire TRA = DATA[5] & CTLA[5];
-wire TRB = DATB[5] & CTLB[5];
-
-wire MTH = (MOUSE_OPT[0] & PAD1_DO[6]) | (MOUSE_OPT[1] & PAD2_DO[6]);
-wire MTR = (MOUSE_OPT[0] & TRA) | (MOUSE_OPT[1] & TRB);
-wire [3:0] BTN = MOUSE_OPT[0] ? ~{P1_START,P1_C,P1_B,P1_A} : ~{P2_START,P2_C,P2_B,P2_A};
-
 assign SERJOYSTICK_OUT = SER_OPT[0] ? (~CTLA | DATA) : (~CTLB | DATB);
 always @(posedge CLK) begin
-	reg old_stb;
-	reg mtrd,mtrd2;
-	reg [3:0] cnt;
-	reg [5:0] delay;
-	
-	if (GUN_OPT & CTLB[7] & ~CTLB[6]) begin
-		HL <= GUN_DO[6];
-	end
-	else if (SER_OPT[1] & CTLB[7] & ~CTLB[6]) begin
+	if (SER_OPT[1] & CTLB[7] & ~CTLB[6]) begin
 		HL <= SERJOYSTICK_IN[6];
 	end		
 	else begin
 		HL <= 1'b1;
 	end
-	
-	if(!delay) begin
-		if(mtrd ^ MTR) delay <= 1;
-	end
-	else if(CE) begin
-		if(&delay) mtrd <= MTR;
-		delay <= delay + 1'd1;
-	end
-
-	mtrd2 <= mtrd;
-	if(mtrd2 ^ mtrd) begin
-		if(~&cnt) cnt <= cnt + 1'd1;
-		if(!cnt) begin
-			dx <= curdx[8:0];
-			dy <= curdy[8:0];
-			curdx <= 0;
-			curdy <= 0;
-		end
-	end
-	else begin
-		old_stb <= MOUSE[24];
-		if(old_stb != MOUSE[24]) begin
-			if($signed(newdx) > $signed(10'd255)) curdx <= 10'd255;
-			else if($signed(newdx) < $signed(-10'd255)) curdx <= -10'd255;
-			else curdx <= newdx;
-
-			if($signed(newdy) > $signed(10'd255)) curdy <= 10'd255;
-			else if($signed(newdy) < $signed(-10'd255)) curdy <= -10'd255;
-			else curdy <= newdy;
-		end;
-	end
-	
-	case(cnt)
-			0: mdata <= 4'b1011;
-			1: mdata <= 4'b1111;
-			2: mdata <= 4'b1111;
-			3: mdata <= {dy[8],dx[8]};
-			4: mdata <= MOUSE[2:0] | BTN;
-			5: mdata <= dx[7:4];
-			6: mdata <= dx[3:0];
-			7: mdata <= dy[7:4];
-	default: mdata <= dy[3:0];
-	endcase
-
-	if(MTH) begin
-		mdata <= 0;
-		cnt <= 0;
-	end
-
-	mdata[4] <= mtrd2;
 end
 
 endmodule
@@ -365,76 +265,6 @@ always @(posedge RESET or posedge CLK) begin
 			if(~RNW) di <= DI;
 			DTACK_N <= 0;
 		end 
-	end
-end
-
-endmodule
-
-module gun_io
-(
-	input RESET,
-	input CLK,
-	input CE,
-
-	input GUN_TYPE,
-	input SENSOR,
-	input P_A,
-	input P_B,
-	input P_C,
-	input P_START,
-
-	input [7:0] DI,
-	output reg [7:0] DO
-);
-
-reg [5:0] mdo; // Menacer
-reg [5:0] jdo; // Justifier
-reg th;
-reg jth;
-reg mth;
-
-always @(*) begin
-	DO[7:6] = {1'b0, th & (GUN_TYPE ? jth : mth)};
-	DO[5:0] = GUN_TYPE ? jdo : mdo;
-end
-
-always @(posedge RESET or posedge CLK) begin
-	reg jgunsel; // Justifier blue gun or pink gun.
-	reg jgunen;  // Justifier gun enabled.
-	reg mrsten;  // Menacer RST signal level
-
-	if(RESET) begin
-		jth  <= 1;
-		mth  <= 1;
-	end
-	else if(CE) begin
-		th <= DI[6];
-
-		// Menacer
-		mrsten <= DI[5];
-		if(mrsten & ~DI[5] & ~DI[4]) mth <= 1'b1;
-		if(SENSOR) mth <= 1'b0;
-		mdo <= {2'b00, P_START, P_C, P_A, P_B};
-
-		// Justifier
-		jgunsel <= DI[5];
-		jgunen <= DI[4];
-		jdo[5:3] = {jgunsel, jgunen, 1'b0};
-		if(~jgunen) begin
-			if(~jgunsel) begin
-				// Blue gun
-				jdo[2:0] <= {!SENSOR & th, !P_START,!P_A};
-				if(SENSOR) jth <= 1'b0;
-			end
-			else begin
-				// Pink gun (2nd player not supported yet)
-				jdo[2:0] <= {th, 2'b11};
-			end
-		end
-		else begin
-			jdo[2:0] <= th ? 3'b000 : 3'b011;
-			jth <= 1;
-		end
 	end
 end
 

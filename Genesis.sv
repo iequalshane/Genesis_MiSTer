@@ -289,12 +289,6 @@ localparam CONF_STR = {
 	"P2O5,6 Buttons Mode,No,Yes;",
 	"P2oD,SNAC,Off,On;",
 	"P2-;",
-	"P2OIJ,Mouse,None,Port1,Port2;",
-	"P2OK,Mouse Flip Y,No,Yes;",
-	"P2-;",
-	"P2o89,Gun Control,Disabled,Joy1,Joy2,Mouse;",
-	"D4P2oA,Gun Fire,Joy,Mouse;",
-	"D4P2oBC,Cross,Small,Medium,Big,None;",
 
 	"P3,Miscellaneous;",
 	"P3-;",
@@ -318,7 +312,6 @@ localparam CONF_STR = {
 wire [63:0] status;
 wire  [1:0] buttons;
 wire [11:0] joystick_0,joystick_1;
-wire  [7:0] joy0_x,joy0_y,joy1_x,joy1_y;
 wire        ioctl_download;
 wire        ioctl_wr;
 wire [24:0] ioctl_addr;
@@ -340,7 +333,6 @@ wire [63:0] img_size;
 
 wire        forced_scandoubler;
 wire [10:0] ps2_key;
-wire [24:0] ps2_mouse;
 
 wire [21:0] gamma_bus;
 wire [15:0] sdram_sz;
@@ -352,8 +344,6 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 
 	.joystick_0(joystick_0),
 	.joystick_1(joystick_1),
-	.joystick_l_analog_0({joy0_y, joy0_x}),
-	.joystick_l_analog_1({joy1_y, joy1_x}),
 
 	.buttons(buttons),
 	.forced_scandoubler(forced_scandoubler),
@@ -362,7 +352,7 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.status(status),
 	.status_in({status[63:8],region_req,status[5:0]}),
 	.status_set(region_set),
-	.status_menumask({status[13],en216p,!gun_mode,~dbg_menu,status[8],~bk_ena}),
+	.status_menumask({status[13],en216p,~dbg_menu,status[8],~bk_ena}),
 
 	.ioctl_download(ioctl_download),
 	.ioctl_index(ioctl_index),
@@ -386,12 +376,8 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1)) hps_io
 	.gamma_bus(gamma_bus),
 	.sdram_sz(sdram_sz),
 
-	.ps2_key(ps2_key),
-	.ps2_mouse(ps2_mouse)
+	.ps2_key(ps2_key)
 );
-
-wire [1:0] gun_mode = status[41:40];
-wire       gun_btn_mode = status[42];
 
 wire cart_download = ioctl_download;
 
@@ -541,17 +527,6 @@ system system
 	.JOY_1(status[4] ^ status[45] ? joystick_1 : joystick_0),
 	.JOY_2(status[4] ^ status[45] ? joystick_0 : joystick_1),
 
-	.MOUSE(ps2_mouse),
-	.MOUSE_OPT(status[20:18]),
-
-	.GUN_OPT(|gun_mode),
-	.GUN_TYPE(gun_type),
-	.GUN_SENSOR(lg_sensor),
-	.GUN_A(lg_a),
-	.GUN_B(lg_b),
-	.GUN_C(lg_c),
-	.GUN_START(lg_start),
-
 	.SERJOYSTICK_IN(SERJOYSTICK_IN),
 	.SERJOYSTICK_OUT(SERJOYSTICK_OUT),
 	.SER_OPT(SER_OPT),
@@ -683,53 +658,15 @@ video_mixer #(.LINE_LENGTH(320), .HALF_DEPTH(0), .GAMMA(1)) video_mixer
 	.freeze_sync(),
 
 	.VGA_DE(vga_de),
-	.R((lg_target && gun_mode && (~&status[44:43])) ? {8{lg_target[0]}} : red),
-	.G((lg_target && gun_mode && (~&status[44:43])) ? {8{lg_target[1]}} : green),
-	.B((lg_target && gun_mode && (~&status[44:43])) ? {8{lg_target[2]}} : blue),
+	.R(red),
+	.G(green),
+	.B(blue),
 
 	// Positive pulses.
 	.HSync(hs_c),
 	.VSync(vs_c),
 	.HBlank(hblank_c),
 	.VBlank(vblank_c)
-);
-
-wire [2:0] lg_target;
-wire       lg_sensor;
-wire       lg_a;
-wire       lg_b;
-wire       lg_c;
-wire       lg_start;
-
-lightgun lightgun
-(
-	.CLK(clk_sys),
-	.RESET(reset),
-
-	.MOUSE(ps2_mouse),
-	.MOUSE_XY(&gun_mode),
-
-	.JOY_X(gun_mode[0] ? joy0_x : joy1_x),
-	.JOY_Y(gun_mode[0] ? joy0_y : joy1_y),
-	.JOY(gun_mode[0] ? joystick_0 : joystick_1),
-
-	.RELOAD(gun_type),
-
-	.HDE(~hblank_c),
-	.VDE(~vblank_c),
-	.CE_PIX(ce_pix),
-	.H40(res[0]),
-
-	.BTN_MODE(gun_btn_mode),
-	.SIZE(status[44:43]),
-	.SENSOR_DELAY(gun_sensor_delay),
-
-	.TARGET(lg_target),
-	.SENSOR(lg_sensor),
-	.BTN_A(lg_a),
-	.BTN_B(lg_b),
-	.BTN_C(lg_c),
-	.BTN_START(lg_start)
 );
 
 ///////////////////////////////////////////////////
@@ -907,8 +844,6 @@ reg noram_quirk = 0;
 reg pier_quirk = 0;
 reg fmbusy_quirk = 0;
 reg schan_quirk = 0;
-reg gun_type = 0;
-reg [7:0] gun_sensor_delay = 8'd44;
 always @(posedge clk_sys) begin
 	reg [63:0] cart_id;
 	reg old_download;
@@ -946,32 +881,6 @@ always @(posedge clk_sys) begin
 			else if(cart_id == "MK-1137-") fmbusy_quirk <= 1; // Hellfire EU
 			else if(cart_id == "T-68???-") schan_quirk  <= 1; // Game no Kanzume Otokuyou
 			else if(cart_id == " GM 0000") sram00_quirk <= 1; // Sonic 1 Remastered
-
-			// Lightgun device and timing offsets
-			if(cart_id == "MK-1533 ") begin						  // Body Count
-				gun_type  <= 0;
-				gun_sensor_delay <= 8'd100;
-			end
-			else if(cart_id == "T-95096-") begin				  // Lethal Enforcers
-				gun_type  <= 1;
-				gun_sensor_delay <= 8'd52;
-			end
-			else if(cart_id == "T-95136-") begin				  // Lethal Enforcers II
-				gun_type  <= 1;
-				gun_sensor_delay <= 8'd30;
-			end
-			else if(cart_id == "MK-1658 ") begin				  // Menacer 6-in-1
-				gun_type  <= 0;
-				gun_sensor_delay <= 8'd120;
-			end
-			else if(cart_id == "T-081156") begin				  // T2: The Arcade Game
-				gun_type  <= 0;
-				gun_sensor_delay <= 8'd126;
-			end
-			else begin
-				gun_type  <= 0;
-				gun_sensor_delay <= 8'd44;
-			end
 		end
 	end
 end
